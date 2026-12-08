@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng 3D Mô hình Bom 3 Càng - Học cụ GDQP-AN</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1d24;
+            color: #f3f4f6;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+        /* Custom subtle scrollbar for info panels */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(31, 41, 55, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.7);
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #374151;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+    </style>
+</head>
+<body class="bg-[#1a1d24]">
+
+    <!-- 3D Viewport Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Top Header Overlay -->
+    <header class="fixed top-0 left-0 right-0 z-10 pointer-events-none p-3 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div class="bg-[#1f242d]/90 backdrop-blur-md border border-gray-700/70 rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto max-w-md">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">MÔ HÌNH THU NHỎ: BOM 3 CÀNG (1946)</h1>
+            </div>
+            <p class="text-xs text-gray-300 mt-1 leading-relaxed">
+                Tỉ lệ chuẩn trên đế <span class="text-amber-400 font-semibold">40 × 16 cm</span> • Chiều dài bom <span class="text-amber-400 font-semibold">34 cm</span>.
+                <span class="hidden sm:inline">Kéo chuột để xoay, cuộn để phóng to, <strong class="text-white">click vào từng bộ phận</strong> để xem vật liệu làm.</span>
+            </p>
+        </div>
+
+        <!-- Top Right Quick Actions -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <button id="btn-bom-modal" class="bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-lg transition flex items-center gap-2 active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                <span>Bảng vật liệu & Chi phí</span>
+            </button>
+            <button id="btn-toggle-led" class="bg-[#1f242d]/90 hover:bg-gray-800 text-amber-300 border border-amber-500/40 font-medium text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-lg transition flex items-center gap-2 active:scale-95">
+                <span id="led-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                <span id="led-label">Đèn LED: Bật</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Part Inspector Floating Card (Right / Bottom-Right) -->
+    <aside id="part-inspector" class="fixed z-20 right-3 left-3 sm:left-auto sm:right-5 bottom-24 sm:bottom-auto sm:top-24 sm:w-96 bg-[#1f242d]/95 backdrop-blur-xl border border-gray-700/80 rounded-2xl shadow-2xl p-4 sm:p-5 transition-all duration-300 transform translate-y-4 opacity-0 pointer-events-none">
+        <div class="flex items-start justify-between gap-2 border-b border-gray-700/80 pb-3">
+            <div>
+                <span id="part-badge" class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 mb-1">Bộ phận mô hình</span>
+                <h2 id="part-title" class="text-base sm:text-lg font-bold text-white leading-snug">Tên bộ phận</h2>
+            </div>
+            <button id="btn-close-inspector" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition" title="Đóng">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <div class="mt-3 space-y-3 text-xs sm:text-sm max-h-[42vh] sm:max-h-[55vh] overflow-y-auto pr-1">
+            <!-- Dimensions -->
+            <div class="bg-gray-900/70 rounded-xl p-3 border border-gray-800">
+                <div class="text-gray-400 text-xs font-medium mb-1 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                    Kích thước chuẩn tỉ lệ (Đế 40cm):
+                </div>
+                <div id="part-dimensions" class="text-sky-300 font-semibold">---</div>
+            </div>
+
+            <!-- DIY Material -->
+            <div class="bg-emerald-950/30 rounded-xl p-3 border border-emerald-800/40">
+                <div class="text-emerald-400 text-xs font-semibold mb-1 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    Nguyên liệu thay thế dễ kiếm, giá rẻ:
+                </div>
+                <div id="part-material" class="text-gray-100 font-medium leading-relaxed">---</div>
+            </div>
+
+            <!-- How to craft -->
+            <div class="bg-gray-900/50 rounded-xl p-3 border border-gray-800/80">
+                <div class="text-amber-400 text-xs font-semibold mb-1">Cách làm đơn giản & Lắp ráp:</div>
+                <p id="part-howto" class="text-gray-300 text-xs leading-relaxed">---</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Interactive Control Bar -->
+    <footer class="fixed bottom-3 sm:bottom-5 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-10 pointer-events-none flex justify-center">
+        <div class="bg-[#1f242d]/95 backdrop-blur-xl border border-gray-700/80 rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 shadow-2xl pointer-events-auto flex flex-col sm:flex-row items-center gap-3 sm:gap-5 w-full sm:w-auto max-w-3xl">
+            
+            <!-- Explode / Assemble Controls -->
+            <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+                <button id="btn-explode-toggle" class="bg-gray-800 hover:bg-gray-700 text-white border border-gray-600 font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition flex items-center gap-2 shrink-0 active:scale-95">
+                    <svg id="icon-explode" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                    <span id="explode-btn-text">Tháo rời bộ phận</span>
+                </button>
+                <div class="flex items-center gap-2 flex-1 sm:w-32">
+                    <input id="explode-slider" type="range" min="0" max="100" value="0" class="w-full" title="Kéo để tách rời từng bộ phận">
+                    <span id="explode-percent" class="text-[11px] font-mono text-gray-400 w-8 text-right">0%</span>
+                </div>
+            </div>
+
+            <div class="hidden sm:block w-px h-7 bg-gray-700"></div>
+
+            <!-- Camera View Presets -->
+            <div class="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-start overflow-x-auto">
+                <button id="btn-reset-view" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 font-medium text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5 shrink-0 active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    <span>Quay lại góc chuẩn</span>
+                </button>
+                <button id="btn-view-front" class="bg-gray-800/90 hover:bg-gray-700 text-gray-200 text-xs px-2.5 py-2 rounded-xl border border-gray-700 transition shrink-0">
+                    Đầu bom & 3 càng
+                </button>
+                <button id="btn-view-side" class="bg-gray-800/90 hover:bg-gray-700 text-gray-200 text-xs px-2.5 py-2 rounded-xl border border-gray-700 transition shrink-0">
+                    Góc ngang tỉ lệ
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bill of Materials & Assembly Guide Modal -->
+    <div id="bom-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6">
+        <div class="bg-[#1f242d] border border-gray-700 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-700 flex items-center justify-between bg-gray-900/50">
+                <div>
+                    <h3 class="text-base sm:text-lg font-bold text-white">Bảng Kê Nguyên Vật Liệu & Hướng Dẫn Làm Nhanh</h3>
+                    <p class="text-xs text-gray-400">Tối ưu chi phí (~60.000đ – 85.000đ), dễ làm cho người không khéo tay</p>
+                </div>
+                <button id="btn-close-bom" class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-gray-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+                <div class="overflow-x-auto rounded-xl border border-gray-700/80">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-800/90 text-gray-200 border-b border-gray-700">
+                                <th class="py-2.5 px-3 font-semibold">Bộ phận</th>
+                                <th class="py-2.5 px-3 font-semibold">Vật liệu thay thế</th>
+                                <th class="py-2.5 px-3 font-semibold">Kích thước</th>
+                                <th class="py-2.5 px-3 font-semibold text-right">Chi phí</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-800 text-gray-300">
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">1. Cán bom</td>
+                                <td class="py-2.5 px-3">Ống nhựa PVC Ø21 hoặc ống luồn dây điện</td>
+                                <td class="py-2.5 px-3 text-sky-300">Dài 23 cm</td>
+                                <td class="py-2.5 px-3 text-right">~5.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">2. Thân đầu bom</td>
+                                <td class="py-2.5 px-3">Phễu nhựa (loại trung, cắt bớt cuống nhỏ)</td>
+                                <td class="py-2.5 px-3 text-sky-300">Dài 11 cm, Ø10.5 cm</td>
+                                <td class="py-2.5 px-3 text-right">~8.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">3. Mặt lõm đầu bom</td>
+                                <td class="py-2.5 px-3">Tấm Fomex/bìa cứng khoét lỗ + đáy cốc nhựa nhỏ úp ngược</td>
+                                <td class="py-2.5 px-3 text-sky-300">Ø10.5 cm, lõm sâu 3.5 cm</td>
+                                <td class="py-2.5 px-3 text-right">~5.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">4. Ba càng kích nổ</td>
+                                <td class="py-2.5 px-3">3 chiếc đũa tre vót tròn hoặc dây thép cứng Ø4mm</td>
+                                <td class="py-2.5 px-3 text-sky-300">Nhô ra 4.5 cm (cách 120°)</td>
+                                <td class="py-2.5 px-3 text-right">~3.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">5. Giá đỡ chữ Y nghiêng</td>
+                                <td class="py-2.5 px-3">Dây nhôm uốn / dây thép mạ kẽm Ø3mm uốn chữ Y</td>
+                                <td class="py-2.5 px-3 text-sky-300">Trước 11.5 cm, Sau 6.5 cm</td>
+                                <td class="py-2.5 px-3 text-right">~10.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">6. Đế trưng bày</td>
+                                <td class="py-2.5 px-3">Tấm gỗ MDF/ván ép + vải nỉ nhung đỏ dán mặt trên</td>
+                                <td class="py-2.5 px-3 text-sky-300">40 × 16 × 2.2 cm</td>
+                                <td class="py-2.5 px-3 text-right">~20.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">7. Biển tên, Mã QR & LED</td>
+                                <td class="py-2.5 px-3">Giấy in dán Fomex + dây LED đom đóm dùng pin cúc</td>
+                                <td class="py-2.5 px-3 text-sky-300">Biển 10×5 cm, QR 5×6 cm</td>
+                                <td class="py-2.5 px-3 text-right">~20.000đ</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-white">8. Sơn & Keo</td>
+                                <td class="py-2.5 px-3">Sơn xịt đen mờ + sơn đồng/nâu rỉ + keo nến/keo 502</td>
+                                <td class="py-2.5 px-3 text-sky-300">1 bình xịt + keo nến</td>
+                                <td class="py-2.5 px-3 text-right">~15.000đ</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 space-y-1.5">
+                    <h4 class="font-bold text-amber-400">Mẹo sơn giả kim loại cũ giống hệt ảnh Bảo tàng:</h4>
+                    <p class="text-gray-300 text-xs leading-relaxed">
+                        1. Phun lót toàn bộ bom (cán + phễu + mặt lõm + 3 càng) bằng <strong>sơn xịt đen mờ</strong>.<br>
+                        2. Dùng miếng bọt biển (mút rửa bát) chấm nhẹ một ít <strong>sơn nhũ đồng hoặc nâu đất</strong> dặm lấm tấm lên bề mặt đen để tạo hiệu ứng kim loại rỉ sét lâu năm.<br>
+                        3. Dùng bút xóa trắng hoặc bút sơn trắng viết dòng ký hiệu bảo tàng <code class="text-amber-300 bg-gray-900 px-1.5 py-0.5 rounded">BTQĐ 2660 K3-798</code> dọc theo mép phễu như trong ảnh mẫu!
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-gray-700 bg-gray-900/50 flex justify-end">
+                <button id="btn-ok-bom" class="bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm transition">
+                    Đã hiểu, quay lại mô hình 3D
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. DỮ LIỆU CHI TIẾT TỪNG BỘ PHẬN (CHUẨN TỈ LỆ ĐẾ 40CM & VẬT LIỆU GIÁ RẺ)
+         * ============================================================================
+         */
+        const PARTS_DATA = {
+            handle: {
+                badge: "Bộ phận 1 • Thân cán",
+                title: "Cán cầm Bom 3 càng",
+                dimensions: "Dài 23.0 cm × Đường kính Ø 1.8 – 2.1 cm",
+                material: "Ống nhựa PVC Ø21 (ống nước Bình Minh) hoặc ống nhựa luồn dây điện màu trắng/xám.",
+                howto: "Cắt ống nhựa dài đúng 23 cm. Bịt kín đầu đuôi ống bằng nắp bịt PVC hoặc một khoanh tấm Fomex/bìa cứng cắt tròn dán keo 502. Đầu còn lại cắm sâu vào cổ phễu khoảng 2 cm và cố định chắc bằng keo nến/keo 502, sau đó sơn phủ màu đồng tối giả cổ."
+            },
+            funnel: {
+                badge: "Bộ phận 2 • Đầu nổ chính",
+                title: "Thân đầu bom hình nón (Phễu)",
+                dimensions: "Dài 11.0 cm × Cổ nhỏ Ø 2.1 cm × Miệng rộng Ø 10.5 cm",
+                material: "1 chiếc phễu nhựa gia dụng loại trung (giá ~8.000đ ở tiệm tạp hóa).",
+                howto: "Dùng dao rọc giấy hơ nóng cắt bỏ phần ống dẫn nhỏ phía dưới phễu sao cho lỗ cổ phễu vừa khít với ống nhựa PVC Ø21 (đường kính ~2.1 cm). Giữ nguyên phần gờ viền tròn ở miệng phễu vì giống hệt gờ mép của quả bom thật trong ảnh bảo tàng! Sơn màu nâu đồng sẫm và viết ký hiệu trắng 'BTQĐ 2660 K3-798'."
+            },
+            recessedCone: {
+                badge: "Bộ phận 3 • Chi tiết đặc trưng",
+                title: "Mặt đáy lõm hình nón ngược (Lõm xuyên phá)",
+                dimensions: "Đường kính ngoài Ø 10.5 cm • Lõm sâu vào trong 3.5 cm • Lỗ giữa Ø 5.0 cm",
+                material: "Tấm Fomex dày 3mm (hoặc bìa carton cứng) + 1 đáy cốc nhựa nhỏ / nắp chai lớn úp ngược vào trong.",
+                howto: "Đây là chi tiết giúp mô hình giống thật 100% như ảnh bảo tàng số 2: Cắt một hình tròn bằng Fomex/bìa cứng đường kính 10.5 cm vừa khít miệng phễu, khoét một lỗ tròn Ø 5 cm ở chính giữa. Gắn một đáy cốc nhựa nhỏ úp ngược vào mặt sau lỗ tròn đó để tạo hốc lõm sâu vào lòng phễu, rồi dán kín vào miệng phễu."
+            },
+            prongs: {
+                badge: "Bộ phận 4 • Ngòi kích nổ",
+                title: "Ba càng kích nổ (3 chốt chạm nổ)",
+                dimensions: "3 thanh tròn, mỗi thanh nhô ra 4.5 cm × Đường kính Ø 0.4 cm, chia đều 3 góc 120°",
+                material: "3 chiếc đũa tre ăn một lần (vót tròn đều) hoặc 3 đoạn dây thép cứng / thanh nhôm Ø4mm.",
+                howto: "Trên vành phẳng của mặt đáy đầu bom, đánh dấu 3 điểm cách đều nhau 120° (hình tam giác đều, cách tâm khoảng 3.8 cm). Dùi 3 lỗ nhỏ Ø4mm, xuyên 3 đoạn đũa tre/thanh thép dài 6 cm vào (để chừa phần nhô thẳng ra ngoài đúng 4.5 cm, phần còn lại cắm vào trong để chịu lực), nhỏ keo 502 cố định và sơn màu sắt rỉ."
+            },
+            stands: {
+                badge: "Bộ phận 5 • Giá đỡ trưng bày",
+                title: "Cặp giá đỡ chữ Y nghiêng (Tạo dáng chiến đấu)",
+                dimensions: "Giá chữ Y trước cao 11.5 cm • Giá chữ Y sau cao 6.5 cm (Tạo góc nghiêng ~12°)",
+                material: "Dây nhôm uốn cây cảnh hoặc dây thép mạ kẽm cứng Ø3mm (bán ở tiệm vật liệu xây dựng).",
+                howto: "Uốn 2 thanh thép thành chữ Y có phần chân uốn vòng tròn bẹt xuống đế để dán keo/bắt vít cho vững (giống kiểu giá đỡ thanh mảnh trong tủ kính bảo tàng). Giá trước cao 11.5 cm đỡ ngay cổ phễu, giá sau cao 6.5 cm đỡ phần thân cán giúp quả bom hướng chếch lên rất uy nghiêm. Sơn đen mờ toàn bộ giá đỡ."
+            },
+            base: {
+                badge: "Bộ phận 6 • Đế bảo tàng",
+                title: "Bệ đỡ trưng bày bọc nỉ đỏ",
+                dimensions: "Dài 40.0 cm × Rộng 16.0 cm × Cao 2.2 cm (Nằm gọn trong khung 35–42 cm)",
+                material: "Tấm gỗ MDF / ván ép dày 2 cm (hoặc ghép 3 lớp bìa carton dày/xốp cứng) + vải nỉ nhung màu đỏ đô.",
+                howto: "Cắt tấm gỗ kích thước 40 × 16 cm. Sơn đen hoặc dán decal vân gỗ tối màu ở 4 cạnh viền xung quanh, sau đó dán phẳng tấm vải nỉ đỏ lên mặt trên. Nền nhung đỏ giúp làm nổi bật màu đồng sẫm của bom và rất sang trọng chuẩn Bảo tàng Quốc phòng."
+            },
+            plaque: {
+                badge: "Bộ phận 7 • Thuyết minh & Số hóa",
+                title: "Biển tên hiện vật & Mã QR Video thuyết minh",
+                dimensions: "Biển tên: 10.5 × 5.0 cm • Thẻ mã QR: 5.5 × 6.5 cm (đặt nghiêng 45° góc phải)",
+                material: "Giấy ảnh/giấy in màu dán lên tấm Fomex 3mm hoặc bìa cứng, có chân chống chữ A phía sau.",
+                howto: "In biển tên ghi rõ tên hiện vật 'BOM 3 CÀNG (1946)' và tạo 1 mã QR dẫn tới video thuyết minh 1–2 phút (tải video lên Google Drive/YouTube rồi tạo QR miễn phí). Dán lên tấm Fomex cắt vát chân chống đứng góc trước bên phải đế để Ban giám khảo dễ quét mã."
+            },
+            led: {
+                badge: "Bộ phận 8 • Điểm nhấn thẩm mỹ",
+                title: "Dải đèn LED chiếu sáng chân đế",
+                dimensions: "Dài 36 cm chạy dọc rãnh mép trước bệ trưng bày",
+                material: "Dây đèn LED đom đóm ánh sáng vàng ấm dùng hộp pin cúc áo CR2032 (giá ~12.000đ).",
+                howto: "Dán nẹp dây LED dọc theo mép trong phía trước của đế nỉ đỏ, giấu hộp pin nhỏ gọn ở mặt sau hoặc dưới gầm đế (khoét rãnh nhỏ). Khi bật đèn, ánh sáng vàng hắt ngược lên thân bom tạo hiệu ứng trưng bày bảo tàng rất bắt mắt và đạt điểm sáng tạo cao."
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 2. KHỞI TẠO SCENE THREE.JS, CAMERA, RENDERER & ÁNH SÁNG
+         * ============================================================================
+         */
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1d24);
+        scene.fog = new THREE.FogExp2(0x1a1d24, 0.0065);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 500);
+        const DEFAULT_CAM_POS = new THREE.Vector3(26, 22, 34);
+        const DEFAULT_TARGET = new THREE.Vector3(0, 7.5, 0);
+        camera.position.copy(DEFAULT_CAM_POS);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 15;
+        controls.maxDistance = 95;
+        controls.maxPolarAngle = Math.PI * 0.52;
+        controls.target.copy(DEFAULT_TARGET);
+
+        // Hệ thống chiếu sáng Studio / Bảo tàng
+        const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+        scene.add(ambientLight);
+
+        const mainSpotLight = new THREE.SpotLight(0xfff7ed, 1.6);
+        mainSpotLight.position.set(18, 42, 25);
+        mainSpotLight.angle = Math.PI / 4;
+        mainSpotLight.penumbra = 0.5;
+        mainSpotLight.castShadow = true;
+        mainSpotLight.shadow.mapSize.width = 2048;
+        mainSpotLight.shadow.mapSize.height = 2048;
+        mainSpotLight.shadow.bias = -0.0005;
+        scene.add(mainSpotLight);
+
+        const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+        rimLight.position.set(-25, 18, -20);
+        scene.add(rimLight);
+
+        // Đèn LED vàng ấm hắt từ chân đế lên quả bom
+        const baseLedLight = new THREE.PointLight(0xffb74d, 1.35, 38, 1.5);
+        baseLedLight.position.set(0, 3.2, 6.2);
+        scene.add(baseLedLight);
+
+        // Sàn lưới không gian tối mờ để tạo chiều sâu
+        const gridHelper = new THREE.GridHelper(120, 40, 0x2d3340, 0x232732);
+        gridHelper.position.y = -0.05;
+        scene.add(gridHelper);
+
+        /**
+         * ============================================================================
+         * 3. TẠO TEXTURE THỦ CÔNG BẰNG HTML5 CANVAS (KHÔNG DÙNG ẢNH NGOÀI)
+         * ============================================================================
+         */
+        // A. Texture kim loại đồng cũ rỉ sét + dòng chữ bảo tàng "BTQĐ 2660 K3-798"
+        function createPatinaTexture(withStencil = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Nền nâu đồng rỉ tối
+            ctx.fillStyle = '#3b3228';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Tạo hiệu ứng loang rỉ sét, xước kim loại & rêu đồng cổ
+            for (let i = 0; i < 4500; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const r = Math.random() * 14 + 1;
+                const rand = Math.random();
+                if (rand < 0.35) {
+                    ctx.fillStyle = 'rgba(28, 24, 20, 0.22)'; // Tối sẫm
+                } else if (rand < 0.7) {
+                    ctx.fillStyle = 'rgba(92, 72, 48, 0.16)'; // Nâu đồng
+                } else if (rand < 0.9) {
+                    ctx.fillStyle = 'rgba(62, 74, 54, 0.14)'; // Ánh xanh rêu patina
+                } else {
+                    ctx.fillStyle = 'rgba(135, 110, 78, 0.12)'; // Điểm sáng xước nhẹ
+                }
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Vẽ các vết xước mảnh tự nhiên
+            ctx.strokeStyle = 'rgba(160, 140, 110, 0.12)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 180; i++) {
+                ctx.beginPath();
+                const sx = Math.random() * canvas.width;
+                const sy = Math.random() * canvas.height;
+                ctx.moveTo(sx, sy);
+                ctx.lineTo(sx + (Math.random() - 0.5) * 60, sy + (Math.random() - 0.5) * 20);
+                ctx.stroke();
+            }
+
+            // Dòng số hiệu bảo tàng giống hệt ảnh 1: "BTQĐ 2660 K3-798"
+            if (withStencil) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(242, 240, 232, 0.88)';
+                ctx.font = 'bold 24px monospace';
+                // Đặt ở vị trí mép trước của phễu hướng ra phía người xem
+                ctx.translate(260, 445);
+                ctx.fillText('BTQĐ 2660 K3-798', 0, 0);
+                ctx.restore();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            return tex;
+        }
+
+        // B. Texture vải nỉ nhung đỏ bảo tàng
+        function createRedVelvetTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#7f141b';
+            ctx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 18000; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(165, 28, 36, 0.18)' : 'rgba(65, 8, 12, 0.22)';
+                ctx.fillRect(x, y, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 2);
+            return tex;
+        }
+
+        // C. Texture Biển tên hiện vật chuẩn Bảo tàng Quốc phòng
+        function createNameplateTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 320;
+            const ctx = canvas.getContext('2d');
+
+            // Nền mica/fomex vàng kem viền đỏ-vàng trang trọng
+            ctx.fillStyle = '#fdfbf7';
+            ctx.fillRect(0, 0, 640, 320);
+
+            // Khung viền đôi
+            ctx.strokeStyle = '#991b1b';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(14, 14, 612, 292);
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(24, 24, 592, 272);
+
+            // Tiêu đề nhỏ phía trên
+            ctx.fillStyle = '#991b1b';
+            ctx.font = 'bold 20px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('MÔ HÌNH HỌC CỤ GDQP-AN • BẢO TÀNG THU NHỎ', 320, 68);
+
+            // Tên hiện vật chính
+            ctx.fillStyle = '#111827';
+            ctx.font = 'bold 46px Inter, sans-serif';
+            ctx.fillText('BOM 3 CÀNG', 320, 135);
+
+            // Phụ đề lịch sử
+            ctx.fillStyle = '#374151';
+            ctx.font = '600 24px Inter, sans-serif';
+            ctx.fillText('Vũ khí chống tăng cảm tử • Toàn quốc kháng chiến 1946', 320, 185);
+
+            // Thông số tỉ lệ
+            ctx.fillStyle = '#b45309';
+            ctx.font = 'bold 21px Inter, sans-serif';
+            ctx.fillText('Tỉ lệ thu nhỏ • Ký hiệu hiện vật: BTQĐ 2660 K3-798', 320, 245);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // D. Texture thẻ Mã QR thuyết minh Video 1-2 phút
+        function createQRCodeTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 360;
+            canvas.height = 440;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 360, 440);
+
+            ctx.strokeStyle = '#1f2937';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(10, 10, 340, 420);
+
+            // Vẽ ma trận QR sắc nét chân thực
+            const qrSize = 230;
+            const startX = (360 - qrSize) / 2;
+            const startY = 36;
+            const cells = 25;
+            const cellSize = qrSize / cells;
+
+            // Hàm vẽ 3 ô định vị góc của QR
+            function drawFinder(gx, gy) {
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(startX + gx * cellSize, startY + gy * cellSize, 7 * cellSize, 7 * cellSize);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(startX + (gx + 1) * cellSize, startY + (gy + 1) * cellSize, 5 * cellSize, 5 * cellSize);
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(startX + (gx + 2) * cellSize, startY + (gy + 2) * cellSize, 3 * cellSize, 3 * cellSize);
+            }
+
+            // Dữ liệu giả lập QR cố định (deterministic)
+            let seed = 1946;
+            function nextRand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            ctx.fillStyle = '#111827';
+            for (let r = 0; r < cells; r++) {
+                for (let c = 0; c < cells; c++) {
+                    const inTopLeft = r < 8 && c < 8;
+                    const inTopRight = r < 8 && c >= cells - 8;
+                    const inBottomLeft = r >= cells - 8 && c < 8;
+                    if (!inTopLeft && !inTopRight && !inBottomLeft) {
+                        if (nextRand() > 0.48) {
+                            ctx.fillRect(startX + c * cellSize, startY + r * cellSize, cellSize - 0.5, cellSize - 0.5);
+                        }
+                    }
+                }
+            }
+            drawFinder(0, 0);
+            drawFinder(cells - 7, 0);
+            drawFinder(0, cells - 7);
+
+            // Chữ hướng dẫn quét mã bên dưới
+            ctx.fillStyle = '#991b1b';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('QUÉT MÃ QR', 180, 315);
+
+            ctx.fillStyle = '#1f2937';
+            ctx.font = '600 18px Inter, sans-serif';
+            ctx.fillText('Xem Video Thuyết Minh', 180, 348);
+            ctx.fillText('Lịch Sử Bom 3 Càng (1-2 phút)', 180, 376);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const patinaFunnelTex = createPatinaTexture(true);
+        const patinaPlainTex = createPatinaTexture(false);
+        const velvetTex = createRedVelvetTexture();
+        const nameplateTex = createNameplateTexture();
+        const qrTex = createQRCodeTexture();
+
+        /**
+         * ============================================================================
+         * 4. DỰNG HÌNH 3D CHUẨN TỈ LỆ (1 ĐƠN VỊ = 1 CM)
+         * ============================================================================
+         */
+        const interactiveMeshes = [];
+        const partGroups = {};
+        const explodeConfigs = [];
+
+        // Vật liệu dùng chung
+        const bronzeFunnelMat = new THREE.MeshStandardMaterial({
+            map: patinaFunnelTex,
+            roughness: 0.62,
+            metalness: 0.45,
+            side: THREE.DoubleSide
+        });
+
+        const bronzePlainMat = new THREE.MeshStandardMaterial({
+            map: patinaPlainTex,
+            roughness: 0.65,
+            metalness: 0.45,
+            side: THREE.DoubleSide
+        });
+
+        const darkIronMat = new THREE.MeshStandardMaterial({
+            color: 0x2b2623,
+            roughness: 0.55,
+            metalness: 0.65
+        });
+
+        const standBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x181a1f,
+            roughness: 0.4,
+            metalness: 0.75
+        });
+
+        function registerInteractivePart(group, partKey, explodeOffsetVec) {
+            partGroups[partKey] = group;
+            explodeConfigs.push({
+                group: group,
+                basePos: group.position.clone(),
+                offset: explodeOffsetVec
+            });
+            group.traverse((child) => {
+                if (child.isMesh) {
+                    child.userData.partKey = partKey;
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    // Clone material để có thể highlight riêng từng bộ phận khi hover/click
+                    if (Array.isArray(child.material)) {
+                        child.material = child.material.map((m) => m.clone());
+                        child.userData.origEmissive = child.material.map((m) =>
+                            m.emissive ? m.emissive.clone() : new THREE.Color(0x000000)
+                        );
+                    } else if (child.material) {
+                        child.material = child.material.clone();
+                        child.userData.origEmissive = child.material.emissive ? child.material.emissive.clone() : new THREE.Color(0x000000);
+                    }
+                    interactiveMeshes.push(child);
+                }
+            });
+        }
+
+        // --- 4.1 ĐẾ TRƯNG BÀY (40cm x 16cm x 2.2cm) ---
+        const baseGroup = new THREE.Group();
+        // Khung gỗ đế tối màu (40 x 2.0 x 16 cm)
+        const woodBaseGeo = new THREE.BoxGeometry(40, 2.0, 16);
+        const woodBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e1815, roughness: 0.5, metalness: 0.1 });
+        const woodBaseMesh = new THREE.Mesh(woodBaseGeo, woodBaseMat);
+        woodBaseMesh.position.y = 1.0;
+        baseGroup.add(woodBaseMesh);
+
+        // Mặt nỉ nhung đỏ phủ lên trên (39.4 x 0.25 x 15.4 cm)
+        const feltGeo = new THREE.BoxGeometry(39.4, 0.25, 15.4);
+        const feltMat = new THREE.MeshStandardMaterial({ map: velvetTex, roughness: 0.92, metalness: 0.02 });
+        const feltMesh = new THREE.Mesh(feltGeo, feltMat);
+        feltMesh.position.y = 2.12;
+        baseGroup.add(feltMesh);
+
+        // 4 chân đế cao su nhỏ bên dưới
+        const footGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.2, 16);
+        const footMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+        [[-18, -6.5], [18, -6.5], [-18, 6.5], [18, 6.5]].forEach(([fx, fz]) => {
+            const foot = new THREE.Mesh(footGeo, footMat);
+            foot.position.set(fx, 0.1, fz);
+            baseGroup.add(foot);
+        });
+
+        scene.add(baseGroup);
+        registerInteractivePart(baseGroup, 'base', new THREE.Vector3(0, -3.5, 0));
+
+        // --- 4.2 DẢI ĐÈN LED TRANG TRÍ MÉP TRƯỚC ĐẾ ---
+        const ledGroup = new THREE.Group();
+        const ledStripGeo = new THREE.BoxGeometry(36, 0.28, 0.35);
+        const ledStripMat = new THREE.MeshStandardMaterial({
+            color: 0xffedd5,
+            emissive: 0xffa726,
+            emissiveIntensity: 1.8,
+            roughness: 0.2
+        });
+        const ledStripMesh = new THREE.Mesh(ledStripGeo, ledStripMat);
+        ledStripMesh.position.set(0, 2.35, 7.35);
+        ledGroup.add(ledStripMesh);
+
+        // Hộp pin nhỏ giấu gọn mép sau đế
+        const batteryBoxGeo = new THREE.BoxGeometry(4.2, 1.1, 1.8);
+        const batteryBoxMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+        const batteryBox = new THREE.Mesh(batteryBoxGeo, batteryBoxMat);
+        batteryBox.position.set(-14, 2.75, -6.6);
+        ledGroup.add(batteryBox);
+
+        scene.add(ledGroup);
+        registerInteractivePart(ledGroup, 'led', new THREE.Vector3(0, -1.5, 3.5));
+
+        // --- 4.3 CẶP GIÁ ĐỠ CHỮ Y NGHIÊNG (TRƯỚC CAO 11.5CM, SAU CAO 6.5CM) ---
+        // Quả bom dài 34cm được đặt nghiêng góc ~12 độ hướng sang trái-trước (trục -X)
+        const TILT_ANGLE = -12 * (Math.PI / 180); // Đầu bom bên trái (-X) ngóc cao hơn đuôi bên phải (+X)
+        const BOM_PIVOT_X = -1.5;
+        const BOM_PIVOT_Y = 9.2;
+        const BOM_PIVOT_Z = -1.2;
+
+        // Hàm tính độ cao trục tâm của bom tại tọa độ X bất kỳ trên đế
+        // Lưu ý: Trong Three.js, rotation.z âm (-12°) làm chiều +X hạ thấp và chiều -X nâng cao
+        function getBomCenterYAtX(xPos) {
+            return BOM_PIVOT_Y + (xPos - BOM_PIVOT_X) * Math.tan(TILT_ANGLE);
+        }
+
+        // Hàm tạo 1 giá đỡ chữ Y bằng dây thép/nhôm uốn liền mạch
+        function createYStandMesh(xPos, zPos, cradleCenterY, cradleRadius) {
+            const standSubGroup = new THREE.Group();
+            const wireRadius = 0.22; // Thép Ø4mm hiển thị rõ nét
+
+            // 1. Vòng đế bẹt áp sát mặt nỉ đỏ (y = 2.26)
+            const baseY = 2.26;
+            const baseRingGeo = new THREE.TorusGeometry(1.3, wireRadius * 0.85, 10, 24);
+            baseRingGeo.rotateX(Math.PI / 2);
+            const baseRing = new THREE.Mesh(baseRingGeo, standBlackMat);
+            baseRing.position.set(xPos, baseY, zPos);
+            standSubGroup.add(baseRing);
+
+            // 2. Trụ đứng dưới của chữ Y (từ mặt đế lên đến điểm chia nhánh chữ Y)
+            const forkY = cradleCenterY - cradleRadius - 1.3;
+            const stemHeight = Math.max(1.2, forkY - baseY);
+            const stemGeo = new THREE.CylinderGeometry(wireRadius, wireRadius, stemHeight, 12);
+            const stemMesh = new THREE.Mesh(stemGeo, standBlackMat);
+            stemMesh.position.set(xPos, baseY + stemHeight / 2, zPos);
+            standSubGroup.add(stemMesh);
+
+            // 3. Chạc chữ Y ôm vòng cung đỡ thân bom (nghiêng theo trục bom để ôm sát)
+            const r = cradleRadius + wireRadius;
+            const yCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, r * 0.55, -r * 1.15),
+                new THREE.Vector3(0, -r * 0.65, -r * 0.85),
+                new THREE.Vector3(0, -r - 1.3, 0),
+                new THREE.Vector3(0, -r * 0.65, r * 0.85),
+                new THREE.Vector3(0, r * 0.55, r * 1.15)
+            ]);
+            const yForkGeo = new THREE.TubeGeometry(yCurve, 24, wireRadius, 10, false);
+            const yForkMesh = new THREE.Mesh(yForkGeo, standBlackMat);
+            yForkMesh.position.set(xPos, cradleCenterY, zPos);
+            yForkMesh.rotation.z = TILT_ANGLE;
+            standSubGroup.add(yForkMesh);
+
+            return standSubGroup;
+        }
+
+        const standsGroup = new THREE.Group();
+        // Giá đỡ chữ Y trước: đỡ ngay cổ phễu (x = -5.2 cm), cao ~10.0 cm
+        const frontStandX = -5.2;
+        const frontCenterY = getBomCenterYAtX(frontStandX);
+        standsGroup.add(createYStandMesh(frontStandX, BOM_PIVOT_Z, frontCenterY, 1.15));
+
+        // Giá đỡ chữ Y sau: đỡ phần sau cán bom (x = +11.5 cm), cao ~6.4 cm
+        const rearStandX = 11.5;
+        const rearCenterY = getBomCenterYAtX(rearStandX);
+        standsGroup.add(createYStandMesh(rearStandX, BOM_PIVOT_Z, rearCenterY, 0.95));
+
+        scene.add(standsGroup);
+        registerInteractivePart(standsGroup, 'stands', new THREE.Vector3(0, -1.8, -4.5));
+
+        // --- 4.4 CỤM QUẢ BOM 3 CÀNG (DÀI 34 CM, NGHIÊNG ~12° TRÊN GIÁ ĐỠ CHỮ Y) ---
+        // Hệ tọa độ cục bộ của Bom:
+        // Trục X của bom chạy từ đuôi cán (+17 cm) đến đầu miệng phễu (-17 cm) -> Tổng = 34 cm
+        const bomAssembly = new THREE.Group();
+        bomAssembly.position.set(BOM_PIVOT_X, BOM_PIVOT_Y, BOM_PIVOT_Z);
+        bomAssembly.rotation.z = TILT_ANGLE;
+        scene.add(bomAssembly);
+
+        // (A) CÁN BOM (Ống nhựa PVC dài 23 cm: từ x = -6 cm đến x = +17 cm)
+        const handleGroup = new THREE.Group();
+        const handleLen = 23.0;
+        const handleRadius = 0.95; // Đường kính ~1.9 cm
+        const handleGeo = new THREE.CylinderGeometry(handleRadius, handleRadius, handleLen, 28);
+        handleGeo.rotateZ(Math.PI / 2);
+        const handleMesh = new THREE.Mesh(handleGeo, bronzePlainMat);
+        handleMesh.position.set(5.5, 0, 0); // Tâm cán tại x = +5.5 (kéo dài -6 -> +17)
+        handleGroup.add(handleMesh);
+
+        // Nắp bịt đuôi cán (x = +17 cm)
+        const endCapGeo = new THREE.CylinderGeometry(handleRadius * 1.03, handleRadius * 1.03, 0.6, 24);
+        endCapGeo.rotateZ(Math.PI / 2);
+        const endCapMesh = new THREE.Mesh(endCapGeo, bronzePlainMat);
+        endCapMesh.position.set(16.8, 0, 0);
+        handleGroup.add(endCapMesh);
+
+        bomAssembly.add(handleGroup);
+        registerInteractivePart(handleGroup, 'handle', new THREE.Vector3(9.5, 0, 0));
+
+        // (B) THÂN ĐẦU BOM HÌNH PHỄU (Dài 11 cm: từ x = -6 cm đến x = -17 cm)
+        const funnelGroup = new THREE.Group();
+        // Dùng LatheGeometry tạo hình phễu rỗng có độ dày thành phễu + gờ mép trước giống hệt ảnh 1
+        const funnelPoints = [
+            new THREE.Vector2(1.02, 0.0),    // Cổ phễu trong (x = -6)
+            new THREE.Vector2(1.18, 0.0),    // Cổ phễu ngoài
+            new THREE.Vector2(1.22, 1.2),    // Đoạn cổ nối ống PVC
+            new THREE.Vector2(5.25, 10.7),   // Thân nón mở rộng tới miệng phễu (Ø 10.5cm)
+            new THREE.Vector2(5.48, 10.85),  // Gờ viền mép ngoài (rolled lip như ảnh 1)
+            new THREE.Vector2(5.48, 11.0),   // Mép trước cùng (x = -17)
+            new THREE.Vector2(5.10, 11.0),   // Bề dày mép phễu
+            new THREE.Vector2(1.02, 1.2)     // Mặt trong phễu
+        ];
+        const funnelGeo = new THREE.LatheGeometry(funnelPoints, 48);
+        // Xoay LatheGeometry sao cho trục Y hướng về -X (đầu bom)
+        funnelGeo.rotateZ(Math.PI / 2);
+        const funnelMesh = new THREE.Mesh(funnelGeo, bronzeFunnelMat);
+        funnelMesh.position.set(-6.0, 0, 0);
+        funnelGroup.add(funnelMesh);
+
+        bomAssembly.add(funnelGroup);
+        registerInteractivePart(funnelGroup, 'funnel', new THREE.Vector3(-3.0, 4.5, 0));
+
+        // (C) MẶT ĐÁY LÕM HÌNH NÓN NGƯỢC (Giống hệt ảnh bảo tàng số 2)
+        const recessedGroup = new THREE.Group();
+        // Vành phẳng bên ngoài + hốc lõm hình nón ngược sâu 3.5 cm vào trong lòng phễu
+        const recessedPoints = [
+            new THREE.Vector2(0.0, 7.5),     // Đáy hốc lõm ở sâu bên trong (cách miệng 3.5 cm)
+            new THREE.Vector2(2.1, 7.5),     // Đáy cốc nhựa úp ngược (Ø 4.2 cm)
+            new THREE.Vector2(2.55, 10.85),  // Thành hốc lõm vát ra miệng lỗ tròn (Ø 5.1 cm)
+            new THREE.Vector2(5.12, 10.85),  // Vành phẳng xung quanh nơi cắm 3 càng
+            new THREE.Vector2(5.12, 10.65),  // Độ dày tấm Fomex 2-3mm
+            new THREE.Vector2(2.45, 10.65),
+            new THREE.Vector2(2.0, 7.35),
+            new THREE.Vector2(0.0, 7.35)
+        ];
+        const recessedGeo = new THREE.LatheGeometry(recessedPoints, 48);
+        recessedGeo.rotateZ(Math.PI / 2);
+        const recessedMesh = new THREE.Mesh(recessedGeo, bronzePlainMat);
+        recessedMesh.position.set(-6.0, 0, 0);
+        recessedGroup.add(recessedMesh);
+
+        bomAssembly.add(recessedGroup);
+        registerInteractivePart(recessedGroup, 'recessedCone', new THREE.Vector3(-9.5, 0, 0));
+
+        // (D) BA CÀNG KÍCH NỔ (3 thanh nhô ra 4.5 cm, cách đều 120° trên vành phẳng)
+        const prongsGroup = new THREE.Group();
+        const prongLength = 5.2; // 4.5 cm nhô ra ngoài + 0.7 cm cắm vào mặt đáy
+        const prongRadius = 0.21; // Ø 0.42 cm
+        const prongRingRadius = 3.85; // Nằm chính giữa vành phẳng (giữa bán kính 2.55 và 5.12)
+
+        for (let i = 0; i < 3; i++) {
+            const angle = (i * 120 + 90) * (Math.PI / 180); // 1 càng ở đỉnh trên, 2 càng cân đối dưới giống ảnh 1 & 2
+            const py = Math.sin(angle) * prongRingRadius;
+            const pz = Math.cos(angle) * prongRingRadius;
+
+            const prongGeo = new THREE.CylinderGeometry(prongRadius, prongRadius, prongLength, 16);
+            prongGeo.rotateZ(Math.PI / 2);
+            const prongMesh = new THREE.Mesh(prongGeo, darkIronMat);
+            // Mặt phẳng miệng phễu nằm tại x = -16.85 -> càng nhô ra tới x = -21.35 (đúng 4.5 cm)
+            prongMesh.position.set(-16.85 - (4.5 - 0.7) / 2, py, pz);
+            prongsGroup.add(prongMesh);
+        }
+
+        bomAssembly.add(prongsGroup);
+        registerInteractivePart(prongsGroup, 'prongs', new THREE.Vector3(-16.5, 0, 0));
+
+        // --- 4.5 BIỂN TÊN HIỆN VẬT & MÃ QR THUYẾT MINH (GÓC PHẢI PHÍA TRƯỚC ĐẾ) ---
+        const plaqueGroup = new THREE.Group();
+
+        // 1. Biển tên hiện vật (10.5 x 5.0 cm) đặt nghiêng 45 độ để người xem dễ đọc
+        const plateGeo = new THREE.BoxGeometry(10.5, 5.0, 0.3);
+        const plateMaterials = [
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }), // right
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }), // left
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }), // top
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }), // bottom
+            new THREE.MeshStandardMaterial({ map: nameplateTex, roughness: 0.35 }), // front
+            new THREE.MeshStandardMaterial({ color: 0x374151 })  // back
+        ];
+        const plateMesh = new THREE.Mesh(plateGeo, plateMaterials);
+        plateMesh.position.set(4.5, 4.4, 4.8);
+        plateMesh.rotation.x = -0.38; // Ngả ra sau ~22 độ
+        plateMesh.rotation.y = -0.15;
+        plaqueGroup.add(plateMesh);
+
+        // Chân chống chữ A phía sau biển tên
+        const plateStandGeo = new THREE.BoxGeometry(2.2, 3.8, 0.25);
+        const plateStandMesh = new THREE.Mesh(plateStandGeo, new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+        plateStandMesh.position.set(4.5, 3.9, 3.9);
+        plateStandMesh.rotation.x = 0.35;
+        plateStandMesh.rotation.y = -0.15;
+        plaqueGroup.add(plateStandMesh);
+
+        // 2. Thẻ Mã QR Video thuyết minh (5.2 x 6.4 cm) đặt ngay bên phải biển tên
+        const qrGeo = new THREE.BoxGeometry(5.2, 6.4, 0.3);
+        const qrMaterials = [
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }),
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }),
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }),
+            new THREE.MeshStandardMaterial({ color: 0xe5e7eb }),
+            new THREE.MeshStandardMaterial({ map: qrTex, roughness: 0.3 }),
+            new THREE.MeshStandardMaterial({ color: 0x374151 })
+        ];
+        const qrMesh = new THREE.Mesh(qrGeo, qrMaterials);
+        qrMesh.position.set(13.6, 5.0, 4.3);
+        qrMesh.rotation.x = -0.35;
+        qrMesh.rotation.y = -0.28;
+        plaqueGroup.add(qrMesh);
+
+        // Chân chống thẻ QR
+        const qrStandGeo = new THREE.BoxGeometry(1.6, 4.4, 0.25);
+        const qrStandMesh = new THREE.Mesh(qrStandGeo, new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+        qrStandMesh.position.set(13.8, 4.3, 3.4);
+        qrStandMesh.rotation.x = 0.35;
+        qrStandMesh.rotation.y = -0.28;
+        plaqueGroup.add(qrStandMesh);
+
+        scene.add(plaqueGroup);
+        registerInteractivePart(plaqueGroup, 'plaque', new THREE.Vector3(3.5, 2.5, 4.5));
+
+        // --- 4.6 ĐƯỜNG NÉT ĐỨT CHỈ DẪN LẮP RÁP (HIỆN KHI THÁO RỜI) ---
+        const guideMaterial = new THREE.LineDashedMaterial({
+            color: 0xfbbf24,
+            dashSize: 0.6,
+            gapSize: 0.4,
+            transparent: true,
+            opacity: 0.0
+        });
+        const guidePoints = [
+            new THREE.Vector3(-28, 0, 0),
+            new THREE.Vector3(24, 0, 0)
+        ];
+        const guideGeo = new THREE.BufferGeometry().setFromPoints(guidePoints);
+        const assemblyAxisLine = new THREE.Line(guideGeo, guideMaterial);
+        assemblyAxisLine.computeLineDistances();
+        bomAssembly.add(assemblyAxisLine);
+
+        /**
+         * ============================================================================
+         * 5. TƯƠNG TÁC CLICK / HOVER CHỌN BỘ PHẬN & ĐIỀU KHIỂN CAMERA
+         * ============================================================================
+         */
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let hoveredPartKey = null;
+        let selectedPartKey = null;
+
+        // Phân biệt click nhanh với thao tác kéo xoay camera
+        let pointerDownPos = { x: 0, y: 0 };
+
+        function updatePointerCoords(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+            const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+            pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function setPartHighlight(partKey, intensity) {
+            if (!partKey || !partGroups[partKey]) return;
+            partGroups[partKey].traverse((child) => {
+                if (!child.isMesh || !child.material) return;
+
+                if (Array.isArray(child.material)) {
+                    child.material.forEach((mat, idx) => {
+                        if (!mat.emissive) return;
+                        if (intensity > 0) {
+                            mat.emissive.setHex(0xf59e0b);
+                            mat.emissiveIntensity = intensity;
+                        } else {
+                            const orig = Array.isArray(child.userData.origEmissive) ? child.userData.origEmissive[idx] : null;
+                            mat.emissive.copy(orig || new THREE.Color(0x000000));
+                            mat.emissiveIntensity = 0;
+                        }
+                    });
+                } else if (child.material.emissive) {
+                    if (intensity > 0) {
+                        child.material.emissive.setHex(0xf59e0b);
+                        child.material.emissiveIntensity = intensity;
+                    } else {
+                        child.material.emissive.copy(child.userData.origEmissive || new THREE.Color(0x000000));
+                        child.material.emissiveIntensity = (partKey === 'led' && ledEnabled) ? 1.8 : 0;
+                    }
+                }
+            });
+        }
+
+        function refreshAllHighlights() {
+            Object.keys(partGroups).forEach((key) => {
+                if (key === selectedPartKey) {
+                    setPartHighlight(key, 0.42);
+                } else if (key === hoveredPartKey) {
+                    setPartHighlight(key, 0.22);
+                } else {
+                    setPartHighlight(key, 0);
+                }
+            });
+        }
+
+        const inspectorEl = document.getElementById('part-inspector');
+        const partBadgeEl = document.getElementById('part-badge');
+        const partTitleEl = document.getElementById('part-title');
+        const partDimEl = document.getElementById('part-dimensions');
+        const partMatEl = document.getElementById('part-material');
+        const partHowtoEl = document.getElementById('part-howto');
+
+        function selectPart(partKey) {
+            selectedPartKey = partKey;
+            refreshAllHighlights();
+
+            if (!partKey || !PARTS_DATA[partKey]) {
+                inspectorEl.classList.add('translate-y-4', 'opacity-0', 'pointer-events-none');
+                inspectorEl.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+                return;
+            }
+
+            const info = PARTS_DATA[partKey];
+            partBadgeEl.textContent = info.badge;
+            partTitleEl.textContent = info.title;
+            partDimEl.textContent = info.dimensions;
+            partMatEl.textContent = info.material;
+            partHowtoEl.textContent = info.howto;
+
+            inspectorEl.classList.remove('translate-y-4', 'opacity-0', 'pointer-events-none');
+            inspectorEl.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        }
+
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            updatePointerCoords(e);
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (intersects.length > 0) {
+                const key = intersects[0].object.userData.partKey;
+                if (hoveredPartKey !== key) {
+                    hoveredPartKey = key;
+                    refreshAllHighlights();
+                }
+                renderer.domElement.style.cursor = 'pointer';
+            } else {
+                if (hoveredPartKey !== null) {
+                    hoveredPartKey = null;
+                    refreshAllHighlights();
+                }
+                renderer.domElement.style.cursor = 'grab';
+            }
+        });
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return; // Người dùng đang xoay camera, không phải click chọn
+
+            updatePointerCoords(e);
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (intersects.length > 0) {
+                const clickedKey = intersects[0].object.userData.partKey;
+                selectPart(clickedKey);
+            } else {
+                selectPart(null);
+            }
+        });
+
+        document.getElementById('btn-close-inspector').addEventListener('click', () => {
+            selectPart(null);
+        });
+
+        /**
+         * ============================================================================
+         * 6. HIỆU ỨNG THÁO RỜI / LẮP LẠI & CHUYỂN ĐỔI GÓC NHÌN MƯỢT MÀ
+         * ============================================================================
+         */
+        let targetExplode = 0;
+        let currentExplode = 0;
+
+        const explodeSlider = document.getElementById('explode-slider');
+        const explodePercent = document.getElementById('explode-percent');
+        const explodeBtnText = document.getElementById('explode-btn-text');
+        const btnExplodeToggle = document.getElementById('btn-explode-toggle');
+
+        function setExplodeTarget(val) {
+            targetExplode = Math.max(0, Math.min(1, val));
+            const pct = Math.round(targetExplode * 100);
+            explodeSlider.value = pct;
+            explodePercent.textContent = pct + '%';
+            explodeBtnText.textContent = targetExplode > 0.5 ? 'Lắp hoàn chỉnh' : 'Tháo rời bộ phận';
+        }
+
+        btnExplodeToggle.addEventListener('click', () => {
+            setExplodeTarget(targetExplode > 0.5 ? 0 : 1);
+        });
+
+        explodeSlider.addEventListener('input', (e) => {
+            setExplodeTarget(parseFloat(e.target.value) / 100);
+        });
+
+        // Chuyển đổi góc nhìn mượt mà (Camera Tween)
+        let camAnim = null;
+        function animateCameraTo(pos, target) {
+            camAnim = {
+                startPos: camera.position.clone(),
+                endPos: pos.clone(),
+                startTarget: controls.target.clone(),
+                endTarget: target.clone(),
+                progress: 0
+            };
+        }
+
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+            setExplodeTarget(0);
+            selectPart(null);
+            animateCameraTo(DEFAULT_CAM_POS, DEFAULT_TARGET);
+        });
+
+        document.getElementById('btn-view-front').addEventListener('click', () => {
+            // Góc cận cảnh đầu bom hình phễu lõm & 3 càng kích nổ
+            animateCameraTo(new THREE.Vector3(-28, 15, 16), new THREE.Vector3(-12, 11.5, -1.2));
+        });
+
+        document.getElementById('btn-view-side').addEventListener('click', () => {
+            // Góc ngang nhìn toàn bộ tỉ lệ 40cm đế & góc nghiêng chữ Y
+            animateCameraTo(new THREE.Vector3(0, 13, 44), new THREE.Vector3(0, 7.5, 0));
+        });
+
+        // Bật / Tắt đèn LED chân đế
+        let ledEnabled = true;
+        const btnToggleLed = document.getElementById('btn-toggle-led');
+        const ledDot = document.getElementById('led-dot');
+        const ledLabel = document.getElementById('led-label');
+
+        btnToggleLed.addEventListener('click', () => {
+            ledEnabled = !ledEnabled;
+            baseLedLight.intensity = ledEnabled ? 1.35 : 0;
+            ledStripMat.emissiveIntensity = ledEnabled ? 1.8 : 0;
+            if (selectedPartKey !== 'led') {
+                ledStripMesh.material.emissiveIntensity = ledEnabled ? 1.8 : 0;
+            }
+            if (ledEnabled) {
+                ledDot.classList.remove('bg-gray-500');
+                ledDot.classList.add('bg-amber-400', 'shadow-[0_0_8px_#fbbf24]');
+                ledLabel.textContent = 'Đèn LED: Bật';
+            } else {
+                ledDot.classList.remove('bg-amber-400', 'shadow-[0_0_8px_#fbbf24]');
+                ledDot.classList.add('bg-gray-500');
+                ledLabel.textContent = 'Đèn LED: Tắt';
+            }
+        });
+
+        // Modal Bảng vật liệu & Hướng dẫn làm nhanh
+        const bomModal = document.getElementById('bom-modal');
+        document.getElementById('btn-bom-modal').addEventListener('click', () => {
+            bomModal.classList.remove('hidden');
+            bomModal.classList.add('flex');
+        });
+        const closeBomModal = () => {
+            bomModal.classList.add('hidden');
+            bomModal.classList.remove('flex');
+        };
+        document.getElementById('btn-close-bom').addEventListener('click', closeBomModal);
+        document.getElementById('btn-ok-bom').addEventListener('click', closeBomModal);
+        bomModal.addEventListener('click', (e) => {
+            if (e.target === bomModal) closeBomModal();
+        });
+
+        /**
+         * ============================================================================
+         * 7. VÒNG LẶP RENDER & XỬ LÝ RESIZE
+         * ============================================================================
+         */
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Nội suy mượt trạng thái tháo rời các bộ phận
+            if (Math.abs(currentExplode - targetExplode) > 0.0005) {
+                currentExplode += (targetExplode - currentExplode) * 0.1;
+                explodeConfigs.forEach((item) => {
+                    item.group.position.copy(item.basePos).addScaledVector(item.offset, currentExplode);
+                });
+                guideMaterial.opacity = Math.min(0.65, currentExplode * 0.85);
+            }
+
+            // Nội suy chuyển động camera khi bấm nút chọn góc nhìn
+            if (camAnim) {
+                camAnim.progress += 0.045;
+                const t = Math.min(1, camAnim.progress);
+                // Smoothstep easing
+                const ease = t * t * (3 - 2 * t);
+                camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+                controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+                if (t >= 1) camAnim = null;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+</html>
